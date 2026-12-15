@@ -38,7 +38,7 @@
       "target": "172.28.0.15:53 (Fake DNS Server)",
       "hint": "dig axfr @172.28.0.15 megacorp.internal 또는 nslookup -type=any megacorp.internal 172.28.0.15 명령을 사용하세요.",
       "flag": "FLAG{axfr_zone_transfer_subdomains_leaked}",
-      "validationPattern": "(dig\\s+axfr\\s+@172\\.28\\.0\\.15|host\\s+-l\\s+megacorp\\.internal\\s+172\\.28\\.0\\.15|db-mssql\\.megacorp\\.internal|backup-s3\\.megacorp\\.internal)",
+      "validationPattern": "(dig\\b.*(?:axfr|-t\\s+axfr).*@172\\.28\\.0\\.15|dig\\s+@172\\.28\\.0\\.15.*\\baxfr\\b|host\\s+(?:-l|-t\\s+axfr)\\s+megacorp\\.internal\\s+172\\.28\\.0\\.15|nslookup\\s+-type=(?:any|axfr)\\s+megacorp\\.internal\\s+172\\.28\\.0\\.15|(?:db-mssql|backup-s3|gw)\\.megacorp\\.internal|XFR\\s+size:|axfr_zone_transferred|axfr_zone_transfer_subdomains_leaked|zone_transfer_exposed)",
       "defenderExplanation": "DNS 서버가 누구나 AXFR(전체 영역 전송) 요청을 수행할 수 있도록 잘못 구성되어 있어, 회사의 내부 호스트명(db-mssql, backup-s3)과 IP 목록이 모두 유출되었습니다.",
       "defenderPatch": "# BIND DNS 설정 수정 (/etc/bind/named.conf.options)\nzone \"megacorp.internal\" {\n    type master;\n    file \"/etc/bind/db.megacorp.internal\";\n    allow-transfer { none; }; // 또는 신뢰할 수 있는 보조 DNS IP만 허용 (예: 172.28.0.16;)\n};\n# DNS 데몬 재로드\nsudo systemctl reload bind9"
     },
@@ -51,7 +51,7 @@
       "target": "172.28.0.20 (Target Linux - Metasploitable2)",
       "hint": "nmap -sS -Pn 172.28.0.20 또는 nmap -sS -p 21,22,80,139,445 172.28.0.20 명령을 수행하세요.",
       "flag": "FLAG{nmap_syn_stealth_scan_completed}",
-      "validationPattern": "(nmap.*-sS.*172\\.28\\.0\\.20|nmap.*172\\.28\\.0\\.20.*-p|21/tcp\\s+open|22/tcp\\s+open|445/tcp\\s+open)",
+      "validationPattern": "((?:db_)?nmap\\b.*(?:-sS|-p).*172\\.28\\.0\\.(?:10|20|30)|(?:db_)?nmap\\b.*172\\.28\\.0\\.(?:10|20|30).*(?:-sS|-p)|21/tcp\\s+open|22/tcp\\s+open|445/tcp\\s+open|syn_scan_detected|nmap_syn_stealth_scan_completed)",
       "defenderExplanation": "공격자가 SYN 패킷만 보낸 뒤 ACK를 완성하지 않고 RST를 보내 연결을 끊는 포트 스캐닝을 수행했습니다. 애플리케이션 계층 로그에는 남지 않으나 방화벽/IDS에는 SYN 패킷 플러딩으로 탐지됩니다.",
       "defenderPatch": "# iptables를 이용한 포트 스캔 패킷 차단\nsudo iptables -A INPUT -p tcp --tcp-flags SYN,ACK,FIN,RST RST -m limit --limit 1/s -j ACCEPT\n# UFW 또는 Suricata/Snort 포트스캔 탐지 규칙 활성화\nsudo ufw enable\nsudo ufw default deny incoming"
     },
