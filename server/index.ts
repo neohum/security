@@ -219,7 +219,7 @@ export class GatewayApp {
     this.arenaManager = new ArenaManager(this.mockMesh);
     this.scriptRunner = new ArenaScriptRunner(this.mockMesh, this.arenaManager);
     this.sshServer = new ArenaSshServer({
-      port: options?.sshPort || this.lanManager.sshPort || 2222,
+      port: options?.sshPort ?? this.lanManager.sshPort ?? 2222,
       host: options?.hostIp || "0.0.0.0",
       arenaManager: this.arenaManager,
       mockMesh: this.mockMesh,
@@ -357,9 +357,14 @@ export class GatewayApp {
       }
       const { missionId, flag, command, stdout } = body;
       if (missionId && (flag || command)) {
-        let result = evaluateSubmission(missionId, flag || command);
+        const isTutorialId = /^m[1-6]-/i.test(String(missionId).trim());
+        let result = isTutorialId
+          ? evaluateTutorialQuest(missionId, flag || command, stdout)
+          : evaluateSubmission(missionId, flag || command);
         if (!result.matched) {
-          result = evaluateTutorialQuest(missionId, flag || command, stdout);
+          result = isTutorialId
+            ? evaluateSubmission(missionId, flag || command)
+            : evaluateTutorialQuest(missionId, flag || command, stdout);
         }
         res.json(result);
       } else if (flag) {
@@ -474,15 +479,17 @@ export class GatewayApp {
       }
       const { playerId, command, stdout } = body;
       const targetPlayerId = playerId || (this.arenaManager.getPlayers()[0]?.id ?? "guest");
-      const cmdStr = (typeof command === "string" ? command : typeof stdout === "string" ? stdout : "").trim();
+      const cmdStr = (typeof command === "string" ? command : "").trim();
+      const stdoutStr = (typeof stdout === "string" ? stdout : "").trim();
+      const evalInput = [cmdStr, stdoutStr].filter(Boolean).join("\n");
 
-      if (!cmdStr) {
+      if (!evalInput) {
         res.status(400).json({ error: "Missing command or stdout" });
         return;
       }
 
       // Check if this is an automation script / bash loop
-      if (this.scriptRunner.isScriptCommand(cmdStr)) {
+      if (cmdStr && this.scriptRunner.isScriptCommand(cmdStr)) {
         const scriptRes = await this.scriptRunner.execute(cmdStr, targetPlayerId);
         if (scriptRes.handled) {
           res.json({
@@ -495,7 +502,7 @@ export class GatewayApp {
         }
       }
 
-      const outcome = this.arenaManager.evaluateCommand(targetPlayerId, cmdStr);
+      const outcome = this.arenaManager.evaluateCommand(targetPlayerId, evalInput);
       res.json(outcome);
     });
 
@@ -768,7 +775,11 @@ export class GatewayApp {
             } else if (data.action === "reset") {
               this.arenaManager.resetMatch();
             } else if (data.action === "evaluate") {
-              const outcome = this.arenaManager.evaluateCommand(data.playerId, data.command || data.stdout || "");
+              const wsInput = [
+                typeof data.command === "string" ? data.command.trim() : "",
+                typeof data.stdout === "string" ? data.stdout.trim() : "",
+              ].filter(Boolean).join("\n");
+              const outcome = this.arenaManager.evaluateCommand(data.playerId, wsInput);
               ws.send(JSON.stringify({ type: "eval:result", outcome }));
             }
           } catch {}
@@ -923,7 +934,7 @@ export class GatewayApp {
       });
     });
 
-    const targetSshPort = sshPort !== undefined ? sshPort : (this.lanManager.sshPort || 2222);
+    const targetSshPort = sshPort !== undefined ? sshPort : this.lanManager.sshPort;
     if (targetSshPort > 0) {
       try {
         await this.sshServer.listen(targetSshPort, host);

@@ -122,8 +122,8 @@ export class LanManager {
 
   constructor(options?: { hostIp?: string; port?: number; sshPort?: number }) {
     this.hostIp = options?.hostIp || detectLocalIp();
-    this.port = options?.port || 3000;
-    this.sshPort = options?.sshPort || 2222;
+    this.port = options?.port ?? 3000;
+    this.sshPort = options?.sshPort ?? 2222;
   }
 
   /**

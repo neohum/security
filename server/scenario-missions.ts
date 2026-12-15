@@ -260,7 +260,7 @@ export function isS3BucketEnumeration(command: string, stdout = ""): boolean {
   }
 
   // 6. Terminal stdout indicators: S3 XML listing, config.env contents
-  const hasS3XmlListing = /<ListBucketResult>/i.test(combined) && /<Name>megacorp-backup<\/Name>/i.test(combined);
+  const hasS3XmlListing = /<ListBucketResult(?:\s[^>]*)?>/i.test(combined) && /<Name>megacorp-backup<\/Name>/i.test(combined);
   const hasEnvContents = /AWS_ACCESS_KEY_ID\s*=/i.test(combined) && /DB_PASS(?:WORD)?\s*=\s*Password123!/i.test(combined);
   const hasDownloadTrace = /download:\s*s3:\/\/megacorp-backup\/config\.env/i.test(combined);
 
@@ -296,7 +296,9 @@ export function isCustomRubyScanner(command: string, stdout = "", fileContent = 
     /Msf::Exploit::Remote::Tcp/i.test(combined) ||
     (/def\s+run_host/i.test(combined) && /sock\.get_once/i.test(combined));
 
-  if (isCreatingFile && hasMsfRubyCode) {
+  const isCopyingTemplate = /\bcp\b[^\n]*custom-scanner-template\.rb[^\n]*(?:custom_tcp_banner|banner)\.rb/i.test(command);
+
+  if ((isCreatingFile && hasMsfRubyCode) || isCopyingTemplate) {
     return true;
   }
 

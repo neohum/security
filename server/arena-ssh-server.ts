@@ -70,7 +70,9 @@ export class ArenaSshServer extends EventEmitter {
     });
 
     this.server.on("error", (err) => {
-      this.emit("error", err);
+      if (this.listenerCount("error") > 0) {
+        this.emit("error", err);
+      }
     });
   }
 
@@ -79,15 +81,22 @@ export class ArenaSshServer extends EventEmitter {
     const targetHost = host ?? this.host;
 
     return new Promise((resolve, reject) => {
-      this.server.listen(targetPort, targetHost, () => {
+      const onError = (err: Error) => {
+        this.server.removeListener("listening", onListening);
+        reject(err);
+      };
+      const onListening = () => {
+        this.server.removeListener("error", onError);
         const addr = (this.server as any).address();
         const actualPort = typeof addr === "object" && addr ? addr.port : targetPort;
         this.port = actualPort;
         this.isListening = true;
         this.emit("listening", actualPort);
         resolve(actualPort);
-      });
-      this.server.once("error", reject);
+      };
+      this.server.once("error", onError);
+      this.server.once("listening", onListening);
+      this.server.listen(targetPort, targetHost);
     });
   }
 

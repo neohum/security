@@ -326,10 +326,11 @@ export class ScenarioState extends EventEmitter {
       return { matched: false, message: "명령어 또는 출력이 없습니다.", pointsAwarded: 0 };
     }
 
-    // Search active quests first, then locked quests
+    // Search active quests first, then locked quests, then completed quests (for duplicate detection)
     const candidates = [
       ...this.quests.filter((q) => q.status === "active"),
       ...this.quests.filter((q) => q.status === "locked"),
+      ...this.quests.filter((q) => q.status === "completed"),
     ];
 
     for (const q of candidates) {
